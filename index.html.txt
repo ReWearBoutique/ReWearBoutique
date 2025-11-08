@@ -1,0 +1,218 @@
+<!--
+Starter single-file website for a small second-hand clothing store.
+How to use:
+1. Save this file as index.html
+2. Open locally or push to GitHub and enable GitHub Pages for the repository to host it for free.
+3. Replace placeholder images/text with your own items. See 'DATA' section below.
+
+Features:
+- Responsive layout (desktop / mobile)
+- Product grid with modal detail view
+- Simple "Add to cart" UI (no backend) - stores cart in localStorage
+- Admin upload form (client-only; stores in localStorage) so you can demo adding items locally
+- Comments in code explain where to customize (logo, colors, shipping/payment info)
+
+Limitations / next steps if you want more:
+- This is static: for real orders/payments you need a backend or a payment provider (PayPal/Stripe) + server
+- For many images use a free image host (Imgur, Cloudinary free tier) or store images in repo
+-->
+
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SecondHand - Magazin online</title>
+  <meta name="description" content="Magazin second-hand online - haine second hand la prețuri accesibile">
+  <style>
+    :root{--accent:#2b8aef;--muted:#666;--card:#fff;--bg:#f7f7f8}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;line-height:1.4;margin:0;background:var(--bg);color:#111}
+    header{background:#fff;border-bottom:1px solid #e6e6e6;padding:12px 20px;position:sticky;top:0;z-index:10}
+    .container{max-width:1100px;margin:0 auto;padding:18px}
+    .brand{font-weight:700;color:var(--accent);font-size:20px}
+    .topbar{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .search{flex:1;margin:0 16px}
+    input[type="search"]{width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:8px}
+    .hero{background:linear-gradient(90deg, #ffffff 0%, #f0f6ff 100%);padding:28px 0;margin-bottom:18px}
+    .hero-grid{display:flex;gap:18px;align-items:center}
+    .hero h1{margin:0;font-size:28px}
+    .btn{background:var(--accent);color:white;padding:10px 14px;border-radius:10px;text-decoration:none;display:inline-block}
+
+    /* Product grid */
+    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+    .card{background:var(--card);padding:10px;border-radius:12px;border:1px solid #eee}
+    .card img{width:100%;height:220px;object-fit:cover;border-radius:8px}
+    .card h3{margin:8px 0 4px;font-size:16px}
+    .price{font-weight:700;color:var(--accent)}
+    .muted{color:var(--muted);font-size:13px}
+    .card .actions{display:flex;gap:8px;margin-top:8px}
+
+    /* Responsive */
+    @media (max-width:1000px){.grid{grid-template-columns:repeat(3,1fr)}}
+    @media (max-width:720px){.grid{grid-template-columns:repeat(2,1fr)} .hero-grid{flex-direction:column;align-items:flex-start} }
+    @media (max-width:420px){.grid{grid-template-columns:1fr} .brand{font-size:18px}}
+
+    /* Cart & form */
+    .cart{position:fixed;right:18px;bottom:18px;background:#fff;padding:8px 10px;border-radius:12px;border:1px solid #eee;box-shadow:0 8px 24px rgba(0,0,0,0.08)}
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:none;align-items:center;justify-content:center;padding:20px}
+    .modal.open{display:flex}
+    .modal .panel{background:#fff;padding:18px;border-radius:10px;max-width:720px;width:100%}
+    form label{display:block;font-size:13px;margin-top:8px}
+    form input, form textarea{width:100%;padding:8px;border:1px solid #ddd;border-radius:8px}
+    .admin{margin-top:18px;background:#fff;padding:12px;border-radius:12px;border:1px solid #eee}
+    footer{padding:28px 0;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="brand">SecondHand.ro</div>
+        <div class="muted">Haute fripperie cu buget</div>
+      </div>
+      <div class="search"><input id="search" type="search" placeholder="Caută haine, mărimi, brand..."></div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button id="openAdmin" class="btn" style="background:#28a745">Adaugă produs</button>
+        <div id="cartBtn" style="cursor:pointer">🛒 <span id="cartCount">0</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <h1>Haine second-hand curate — prețuri mici, stil mare</h1>
+          <p class="muted">Livrare în România. Produse verificate. Adaugă produsul tău în magazin mai jos.</p>
+          <p style="margin-top:10px"><a href="#catalog" class="btn">Vezi catalog</a></p>
+        </div>
+        <div style="margin-left:auto;min-width:220px">
+          <img src="https://via.placeholder.com/420x240?text=Vintage+Style" alt="hero" style="width:100%;border-radius:10px;">
+        </div>
+      </div>
+    </section>
+
+    <section id="catalog">
+      <h2>Catalog</h2>
+      <div id="grid" class="grid" aria-live="polite">
+        <!-- Produse generate din JS -->
+      </div>
+    </section>
+
+    <section class="admin" id="adminPanel">
+      <h3>Formular demo: Adaugă produs (doar local)</h3>
+      <form id="addForm">
+        <label>Nume produs<input name="title" required></label>
+        <label>Descriere<textarea name="desc"></textarea></label>
+        <label>Preț (RON)<input name="price" type="number" required></label>
+        <label>URL imagine (poți folosi Imgur / Cloudinary)<input name="img"></label>
+        <label>Mărime<input name="size"></label>
+        <div style="margin-top:10px"><button class="btn">Adaugă</button></div>
+      </form>
+      <p class="muted">Notă: acesta este un demo local — datele stau în browser. Pentru un magazin real ai nevoie de backend.</p>
+    </section>
+
+    <div style="height:30px"></div>
+  </main>
+
+  <div id="cart" class="cart">Coș: <span id="totalItems">0</span> produse — <strong id="cartSum">0</strong> RON</div>
+
+  <div id="modal" class="modal" role="dialog" aria-modal="true">
+    <div class="panel">
+      <div id="modalContent"></div>
+      <div style="text-align:right;margin-top:10px"><button id="closeModal" class="btn" style="background:#666">Închide</button></div>
+    </div>
+  </div>
+
+  <footer class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div>
+        <strong>SecondHand.ro</strong>
+        <div class="muted">Contact: exemplu@exemplu.ro • Livrare: 2-4 zile</div>
+      </div>
+      <div class="muted">Plată: ramburs / transfer bancar / PayPal (integrare ulterioară)</div>
+    </div>
+  </footer>
+
+  <script>
+    /* Simple static demo data and UI logic */
+    const sample = [
+      {id:1,title:'Geacă vintage',desc:'Geacă mărimea M, stare bună',price:129,img:'https://via.placeholder.com/600x800?text=Jacket',size:'M'},
+      {id:2,title:'Rochie florală',desc:'Rochie elegantă, mărimea S',price:89,img:'https://via.placeholder.com/600x800?text=Dress',size:'S'},
+      {id:3,title:'Bluză din lână',desc:'Călduroasă, L',price:75,img:'https://via.placeholder.com/600x800?text=Sweater',size:'L'},
+      {id:4,title:'Jeans slim',desc:'Denim, 32',price:99,img:'https://via.placeholder.com/600x800?text=Jeans',size:'32'}
+    ];
+
+    // Load from localStorage or use sample
+    function loadProducts(){
+      const raw = localStorage.getItem('sh_products');
+      if(!raw){ localStorage.setItem('sh_products', JSON.stringify(sample)); return sample }
+      try{ return JSON.parse(raw) }catch(e){ localStorage.setItem('sh_products', JSON.stringify(sample)); return sample }
+    }
+
+    function saveProducts(arr){ localStorage.setItem('sh_products', JSON.stringify(arr)) }
+
+    const grid = document.getElementById('grid');
+    const cartBtn = document.getElementById('cartBtn');
+    const cartCount = document.getElementById('cartCount');
+    const cartSum = document.getElementById('cartSum');
+    const totalItems = document.getElementById('totalItems');
+
+    let products = loadProducts();
+    let cart = JSON.parse(localStorage.getItem('sh_cart')||'[]');
+
+    function render(){
+      grid.innerHTML = '';
+      const q = document.getElementById('search').value.toLowerCase();
+      products.filter(p=>p.title.toLowerCase().includes(q)||p.desc.toLowerCase().includes(q)|| (p.size||'').toLowerCase().includes(q)).forEach(p=>{
+        const card = document.createElement('div'); card.className='card';
+        card.innerHTML = `<img src="${p.img||'https://via.placeholder.com/600x800?text=No+Image'}" alt="${p.title}">
+          <h3>${p.title}</h3>
+          <div class="muted">Mărime: ${p.size||'—'}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><div class="price">${p.price} RON</div>
+          <div class="actions"><button onclick='show(${p.id})' class="btn" style="background:#444;padding:6px 8px">Detalii</button>
+          <button onclick='addToCart(${p.id})' class="btn" style="background:var(--accent);padding:6px 8px">Adaugă în coș</button></div></div>`;
+        grid.appendChild(card);
+      })
+      updateCartUI();
+    }
+
+    function show(id){
+      const p = products.find(x=>x.id===id);
+      document.getElementById('modalContent').innerHTML = `<h3>${p.title} — ${p.price} RON</h3><img src="${p.img||'https://via.placeholder.com/600x800?text=No+Image'}" alt="${p.title}" style="width:100%;max-height:360px;object-fit:cover;border-radius:8px;margin-top:8px"><p style="margin-top:8px">${p.desc||''}</p><p class='muted'>Mărime: ${p.size||'—'}</p>`;
+      document.getElementById('modal').classList.add('open');
+    }
+
+    function addToCart(id){
+      cart.push({id,qty:1});
+      localStorage.setItem('sh_cart', JSON.stringify(cart));
+      updateCartUI();
+      alert('Produs adăugat în coș (demo). Pentru comenzi reale configurează metoda de plată.');
+    }
+
+    function updateCartUI(){
+      cartCount.textContent = cart.length;
+      totalItems.textContent = cart.length;
+      const sum = cart.reduce((s,i)=>{ const p=products.find(x=>x.id===i.id); return s + (p?Number(p.price||0):0) },0);
+      cartSum.textContent = sum;
+    }
+
+    // Admin form
+    document.getElementById('addForm').addEventListener('submit', e=>{
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const obj = {id:Date.now(),title:f.get('title'),desc:f.get('desc'),price:Number(f.get('price')||0),img:f.get('img'),size:f.get('size')};
+      products.unshift(obj); saveProducts(products); render(); e.target.reset();
+      alert('Produs adăugat (local demo).')
+    })
+
+    document.getElementById('openAdmin').addEventListener('click', ()=>{ document.getElementById('adminPanel').scrollIntoView({behavior:'smooth'}) })
+    document.getElementById('closeModal').addEventListener('click', ()=>document.getElementById('modal').classList.remove('open'))
+    document.getElementById('search').addEventListener('input', render)
+
+    // initial render
+    render();
+  </script>
+</body>
+</html>
